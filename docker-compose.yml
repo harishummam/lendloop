@@ -1,0 +1,38 @@
+# n8n plus Mailpit, a local inbox that catches every email the workflows send.
+# Started by `npm run setup:automation`. Ports are only reachable from this machine.
+name: lendloop
+
+services:
+  n8n:
+    image: n8nio/n8n:2.50.8
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Run npm run setup:automation first}
+      GENERIC_TIMEZONE: UTC
+      TZ: UTC
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      # Workflows read secrets from n8n credentials, never from the environment.
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "true"
+      # Failed runs are kept for debugging, then deleted after 3 days.
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "72"
+    volumes:
+      - n8n_data:/home/node/.n8n
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:5678/healthz/readiness"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+
+volumes:
+  n8n_data:

@@ -1,36 +1,145 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LendLoop
 
-## Getting Started
+**Borrow what you need. Lend what you don't.** A neighborhood tool-lending board built with Next.js (App Router), Clerk, Convex, n8n and TypeScript.
 
-First, run the development server:
+Neighbors list tools, request them for a date range, and approve, decline or close loans. n8n emails people when a request changes and reminds borrowers when a tool is overdue.
+
+## Run it locally
+
+You need Node 22.12+ (or 24+), Docker, and a free Clerk app. Convex runs locally, so it needs no account.
+
+1. **Install and configure Clerk**
+
+   ```bash
+   npm install
+   cp .env.example .env.local   # add your two Clerk keys
+   ```
+
+   In the Clerk dashboard, create a JWT template named `convex` with these claims:
+
+   ```json
+   {
+     "aud": "convex",
+     "name": "{{user.full_name}}",
+     "given_name": "{{user.first_name}}",
+     "email": "{{user.primary_email_address}}"
+   }
+   ```
+
+2. **Start Convex.** Choose a local deployment. The first run stops and asks for the Clerk issuer, which is shown on the JWT template page.
+
+   ```bash
+   npx convex dev --once
+   npx convex env set CLERK_JWT_ISSUER_DOMAIN https://your-app.clerk.accounts.dev
+   npx convex dev               # keep this running
+   ```
+
+3. **Start n8n, the test inbox and the app** in a second terminal
+
+   ```bash
+   npm run setup:automation     # n8n + Mailpit in Docker, secrets, workflows
+   npx convex run seed:demo     # optional sample data, including an overdue loan
+   npm run dev
+   ```
+
+| What | Where |
+|---|---|
+| App | http://localhost:3000 |
+| Emails sent by n8n | http://localhost:8025 |
+| n8n editor (create a local owner account on first visit) | http://localhost:5678 |
+
+**Become an admin** after signing in once:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npx convex run users:setRole '{"email":"you@example.com","role":"admin"}'
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+**Send overdue reminders now:** open "LendLoop: Overdue reminders" in n8n and run it from the "Run now" trigger. Run it twice: the second run sends nothing.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+**Checks:** `npm test`, `npm run typecheck`, `npm run lint`
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Environment variables
 
-## Learn More
+| Variable | Stored in | Purpose |
+|---|---|---|
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | `.env.local` | Clerk |
+| `NEXT_PUBLIC_CONVEX_URL` | `.env.local` (automatic) | Browser to Convex |
+| `CLERK_JWT_ISSUER_DOMAIN` | Convex | Whose sign-in tokens Convex trusts |
+| `CONVEX_TO_N8N_SECRET` | Convex and an n8n credential | Signs webhooks to n8n |
+| `N8N_TO_CONVEX_SECRET` | Convex and an n8n credential | Signs n8n's calls to Convex |
+| `N8N_WEBHOOK_URL` | Convex | Where Convex sends events |
+| `CONVEX_SITE_URL` | `.env.n8n` | How n8n reaches Convex |
+| `N8N_ENCRYPTION_KEY` | `.env.n8n` | Encrypts n8n's stored credentials |
 
-To learn more about Next.js, take a look at the following resources:
+`setup:automation` creates the n8n values at random in `.env.n8n`, which is git-ignored.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+**Using Convex Cloud instead?** It can't reach n8n on your localhost. Expose port 5678 through a tunnel, set `N8N_WEBHOOK_URL` and `CONVEX_SITE_URL` in `.env.n8n`, and run `npm run setup:automation` again.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Architecture
 
-## Deploy on Vercel
+```mermaid
+sequenceDiagram
+    participant B as Browser (Next.js + Clerk)
+    participant C as Convex
+    participant N as n8n
+    participant M as Email
+    B->>C: Request, approve, return...
+    Note over C: One transaction saves the loan<br/>and queues a message
+    C->>N: Signed webhook { eventId }
+    N->>C: Signed claim
+    C-->>N: Recipient and message fields
+    N->>M: Send
+    N->>C: Signed write-back: sent or failed
+    C-->>B: Live activity on the loan
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The overdue workflow runs daily at 09:00 UTC and uses the same claim, send, write-back steps for each loan. A 12:00 run catches anything the first one missed; it sends nothing if all went well.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Path | Contents |
+|---|---|
+| `convex/tools.ts`, `loans.ts`, `users.ts` | Business rules and access control |
+| `convex/automation.ts`, `http.ts`, `webhook.ts` | Both sides of the n8n integration |
+| `convex/lib/signature.ts` | HMAC signing and verification |
+| `n8n/workflows/` | Exported workflows |
+| `tests/` | Permission, loan and automation tests |
+
+## Security decisions
+
+- **Access control lives in Convex.** Every function checks the caller itself. The Next.js proxy only redirects signed-out visitors.
+- **Roles can't be changed from the app.** They are stored in Convex and changed by an internal function that needs deployment access. Name and email come from the verified Clerk token, never from arguments.
+- **Admins get only what they need.** They can remove listings, view loans, mark Trusted Lenders and resend failed messages. They can't edit listings or answer requests for other people.
+- **Only the lender can mark a loan returned**, because they are the one who gets the tool back.
+- **No double bookings.** Approval re-checks the dates inside a serializable Convex transaction.
+- **Both directions are signed** with HMAC-SHA256 and separate secrets. The signature covers the timestamp, method, path and raw body, and expires after 5 minutes.
+- **Limits:** 20 borrow requests per person per day (each one sends an email), 50 listings per person, 30 days per loan.
+
+## Data minimization
+
+- The public list returns a tool's name and category. No ids, no owners.
+- Neighbors see each other's first name. Lender and borrower see each other's email only while a loan is approved.
+- Webhooks and the overdue list contain only ids. n8n gets one recipient's details after it claims that message.
+- n8n doesn't save successful runs. Failed runs are deleted after 3 days.
+- Error reports contain the workflow, node and run id, not message content.
+
+## Reliability
+
+| What goes wrong | What happens |
+|---|---|
+| n8n is down | Convex retries 4 times over about 13 minutes, then shows "Not sent" to admins |
+| Convex retries a webhook n8n already handled | The second run can't claim the message, so it stops |
+| A write-back is repeated | Same result, no new record |
+| The email server is down | 3 tries, then "Not sent". Admins can resend notifications; reminders go out on the next run |
+| An n8n run crashes | The error workflow reports it, and the message is marked "May have been sent" |
+
+**The trade-off:** when it's unclear whether an email went out, LendLoop doesn't resend it automatically. I preferred a rare missing email, visible to admins, over sending duplicates. One gap remains: if the mail server accepts a message but the connection drops before it confirms, n8n's own retry can send it twice. A mail provider with idempotency keys would close that.
+
+## What I would change for production
+
+- **n8n:** run it on Postgres behind HTTPS, expose only the webhook path, and use external task runners.
+- **Email:** use a transactional provider with idempotency keys, bounce handling and unsubscribe settings.
+- **Secrets:** keep them in a secrets manager and support two valid keys at once, so they can be rotated without downtime.
+- **Monitoring:** send failed messages and stalled runs to Sentry or Datadog, with an alert if the daily run doesn't happen.
+- **Audit:** log admin actions such as removals and trust changes.
+- **Privacy:** sync Clerk account deletions, and set a retention period for old loans.
+- **Scale:** paginate the lists, which are currently capped.
+- **Time zones:** due dates use UTC. A real neighborhood should have its own time zone.

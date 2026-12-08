@@ -1,26 +1,47 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-board: #e9edea;
+  --color-card: #fbfcfa;
+  --color-ink: #17251f;
+  --color-muted: #55655d;
+  --color-line: #ccd5cf;
+  --color-pine: #1f4d3d;
+  --color-signal: #ffc21a;
+  --color-stamp: #b3321f;
+  --font-sans: var(--font-body);
+  --font-display: var(--font-heading);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: var(--color-ink);
+  /* Pegboard: the wall every shared tool hangs on. */
+  background: radial-gradient(circle, #cdd6d0 1.5px, transparent 1.6px) 0 0 / 24px 24px
+    var(--color-board);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-signal);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-10 cursor-pointer items-center justify-center rounded-md border border-line bg-card px-4 text-sm font-semibold transition-colors hover:border-ink disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply border-pine bg-pine text-white hover:bg-ink;
+  }
+  .btn-danger {
+    @apply text-stamp hover:border-stamp;
+  }
+  .card {
+    @apply rounded-lg border border-line bg-card p-5;
+  }
+  .field {
+    @apply mt-1 block min-h-10 w-full rounded-md border border-line bg-white px-3 py-2 text-sm font-normal;
+  }
+  .label {
+    @apply block text-sm font-semibold;
+  }
 }
