@@ -8,6 +8,16 @@ export const CATEGORIES = {
 } as const;
 export type Category = keyof typeof CATEGORIES;
 
+/** A soft tint per category, so a long list can be scanned by color as well as text. */
+export const CATEGORY_TINT: Record<Category, string> = {
+  power_tools: "bg-[#fde8c4] text-[#7a4a00]",
+  hand_tools: "bg-[#e9e2d3] text-[#5c4a2a]",
+  garden: "bg-[#d9ecd6] text-[#2f5a2a]",
+  kitchen: "bg-[#f6dde3] text-[#7d2f45]",
+  camping: "bg-[#dbe6f2] text-[#2b4f75]",
+  other: "bg-[#e6e9ec] text-[#47525e]",
+};
+
 export const CONDITIONS = {
   like_new: "Like new",
   good: "Good",
@@ -15,9 +25,21 @@ export const CONDITIONS = {
 } as const;
 export type Condition = keyof typeof CONDITIONS;
 
+export const plural = (count: number, word: string) =>
+  `${count} ${word}${count === 1 ? "" : "s"}`;
+
 /** Formats a "YYYY-MM-DD" calendar date without shifting it across timezones. */
 export const formatDate = (date: string) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString("en", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+
+/** "Thu 10 Dec": the weekday helps people plan a handover. */
+export const formatDay = (date: string) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
+    weekday: "short",
     day: "numeric",
     month: "short",
     timeZone: "UTC",
@@ -28,7 +50,7 @@ export const formatRange = (r: { startDate: string; endDate: string }) =>
     ? formatDate(r.startDate)
     : `${formatDate(r.startDate)} – ${formatDate(r.endDate)}`;
 
-/** "YYYY-MM-DD" in the visitor's own timezone, for date inputs. */
+/** Today as "YYYY-MM-DD" in the visitor's own timezone. */
 export const localDate = () => {
   const d = new Date();
   return [

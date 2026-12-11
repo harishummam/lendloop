@@ -1,5 +1,10 @@
-import { Dashboard } from "@/components/dashboard";
+import { Overview } from "@/components/overview";
+import { UserGate } from "@/components/shell";
 
-export default function DashboardPage() {
-  return <Dashboard />;
+export default function HomePage() {
+  return (
+    <UserGate>
+      <Overview />
+    </UserGate>
+  );
 }

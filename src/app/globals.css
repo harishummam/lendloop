@@ -4,11 +4,14 @@
   --color-board: #e9edea;
   --color-card: #fbfcfa;
   --color-ink: #17251f;
-  --color-muted: #55655d;
+  --color-muted: #52625a;
   --color-line: #ccd5cf;
   --color-pine: #1f4d3d;
+  --color-pine-soft: #dfece5;
   --color-signal: #ffc21a;
+  --color-signal-soft: #fff1c2;
   --color-stamp: #b3321f;
+  --color-stamp-soft: #f9e4df;
   --font-sans: var(--font-body);
   --font-display: var(--font-heading);
 }
@@ -27,21 +30,33 @@ body {
 
 @layer components {
   .btn {
-    @apply inline-flex min-h-10 cursor-pointer items-center justify-center rounded-md border border-line bg-card px-4 text-sm font-semibold transition-colors hover:border-ink disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 text-sm font-semibold whitespace-nowrap transition-colors hover:border-ink disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-line;
   }
   .btn-primary {
-    @apply border-pine bg-pine text-white hover:bg-ink;
+    @apply border-pine bg-pine text-white hover:border-ink hover:bg-ink disabled:hover:border-pine disabled:hover:bg-pine;
+  }
+  .btn-signal {
+    @apply border-signal bg-signal text-ink hover:border-ink hover:bg-white;
   }
   .btn-danger {
     @apply text-stamp hover:border-stamp;
   }
+  .btn-danger-solid {
+    @apply border-stamp bg-stamp text-white hover:bg-[#8f2516];
+  }
   .card {
-    @apply rounded-lg border border-line bg-card p-5;
+    @apply rounded-xl border border-line bg-card p-5;
   }
   .field {
-    @apply mt-1 block min-h-10 w-full rounded-md border border-line bg-white px-3 py-2 text-sm font-normal;
+    @apply mt-1.5 block min-h-11 w-full rounded-lg border border-line bg-white px-3 py-2 text-base font-normal sm:text-sm;
   }
   .label {
     @apply block text-sm font-semibold;
+  }
+  .chip {
+    @apply inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-card px-3.5 text-sm font-semibold whitespace-nowrap transition-colors hover:border-ink;
+  }
+  .chip[aria-pressed="true"] {
+    @apply border-ink bg-ink text-white;
   }
 }

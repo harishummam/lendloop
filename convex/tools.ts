@@ -136,14 +136,28 @@ export const mine = query({
       .order("desc")
       .collect();
     return await Promise.all(
-      tools.map(async (t) => ({
-        _id: t._id,
-        name: t.name,
-        category: t.category,
-        condition: t.condition,
-        description: t.description,
-        onLoan: isOut(await approvedLoans(ctx, t._id)),
-      })),
+      tools.map(async (t) => {
+        const [approved, waiting] = await Promise.all([
+          approvedLoans(ctx, t._id),
+          ctx.db
+            .query("loans")
+            .withIndex("by_tool_status", (q) =>
+              q.eq("toolId", t._id).eq("status", "requested"),
+            )
+            .collect(),
+        ]);
+        return {
+          _id: t._id,
+          name: t.name,
+          category: t.category,
+          condition: t.condition,
+          description: t.description,
+          onLoan: isOut(approved),
+          // Lets the UI explain why "Remove" is unavailable before it fails.
+          hasApprovedLoan: approved.length > 0,
+          waitingRequests: waiting.length,
+        };
+      }),
     );
   },
 });

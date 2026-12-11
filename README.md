@@ -75,6 +75,22 @@ npx convex run users:setRole '{"email":"you@example.com","role":"admin"}'
 
 **Using Convex Cloud instead?** It can't reach n8n on your localhost. Expose port 5678 through a tunnel, set `N8N_WEBHOOK_URL` and `CONVEX_SITE_URL` in `.env.n8n`, and run `npm run setup:automation` again.
 
+## Design decisions
+
+Most visits start with an email ("Sam wants your drill"), so the UI is built around one question: what do I need to do now?
+
+- **Home shows what needs you first.** Requests to answer and late tools come before everything else, each with its action on the card. When nothing needs you, it says so.
+- **One page per job, with real URLs.** Browse, My listings, My requests and Incoming are separate routes, so the back button, bookmarks and email links all work. Tab badges count only things that need action.
+- **Availability is a date, not a yes or no.** Cards say "Available now" or "Free from Sat 12 Dec". A tool that hasn't come back says "Not returned yet" instead of guessing a date.
+- **You can't pick dates that will fail.** The request form opens on the first free dates and checks clashes, reversed dates and the 30-day limit as you type. Convex still checks again on the server.
+- **Every loan shows where it stands.** A small Requested → Approved → Returned tracker, plus one badge for timing ("Due back in 2 days", "Overdue by 2 days"). If a request's dates pass before anyone answers, it says so and offers the only useful action.
+- **Buttons say what they will do.** "Approving declines other requests for the same dates." Removing a listing or marking a loan returned asks first. A listing with an active loan explains why it can't be removed instead of showing a button that fails.
+- **Colour means the same thing everywhere.** Green is fine, yellow needs you, red is a problem. Text always says it too, so colour is never the only signal.
+- **Privacy is visible.** The "Email Sam" button notes that emails are shared only while a loan is active.
+- **Feedback for every action.** Results show as toasts announced to screen readers. Errors appear next to the button that caused them.
+- **Accessible and mobile-first.** Buttons are at least 40 px tall, focus is always visible, dialogs use the native `<dialog>` element, and every page was checked at 390 px wide. Form fields use 16 px text on phones so iOS doesn't zoom.
+- **Search is instant.** Browse loads the board once and filters on the device, so typing and filter chips respond without a round trip.
+
 ## Architecture
 
 ```mermaid
